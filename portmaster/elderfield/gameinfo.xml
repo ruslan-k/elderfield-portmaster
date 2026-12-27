@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<gameList>
+  <game>
+    <path>./Welcome to Elderfield.sh</path>
+    <name>Welcome to Elderfield</name>
+    <desc>A dark, atmospheric RPG Maker MZ horror RPG set in the strange, surreal town of Elderfield. Native ARM64 PortMaster port powered by PMJS.</desc>
+    <developer>Chris K.</developer>
+    <publisher>Chris K.</publisher>
+    <genre>RPG / Horror</genre>
+    <image>./elderfield/screenshot.jpg</image>
+  </game>
+</gameList>

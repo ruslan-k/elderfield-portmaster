@@ -1,0 +1,195 @@
+--- a/share/pmjs/js/pmjs-pixi5/scene.js
++++ b/share/pmjs/js/pmjs-pixi5/scene.js
+@@ -3,6 +3,7 @@
+ (function() {
+   var stockSpriteCalculateVertices = PIXI.Sprite.prototype.calculateVertices;
+   var contracts = new WeakMap();
++  var resolvedContracts = new WeakMap();
+   var rendererReleases = [];
+   var renderPreparations = [];
+   function registerRenderContract(prototype, contract) {
+@@ -12,24 +13,30 @@
+       advanced: prototype.renderAdvanced, callsLeaf: true
+     }, contract || {});
+     contracts.set(prototype, registered);
++    resolvedContracts = new WeakMap();
+     if (registered.releaseRenderer) rendererReleases.push(registered.releaseRenderer);
+   }
+   [PIXI.Container, PIXI.Sprite, PIXI.TilingSprite].forEach(function(type) {
+     if (type) registerRenderContract(type.prototype);
+   });
+   function findRenderContract(node) {
+-    var prototype = Object.getPrototypeOf(node);
++    var leafProto = Object.getPrototypeOf(node);
++    if (!leafProto) return undefined;
++    var cached = resolvedContracts.get(leafProto);
++    if (cached !== undefined) return cached || undefined;
++    var prototype = leafProto;
+     var contract;
+     while (prototype && !(contract = contracts.get(prototype))) {
+       prototype = Object.getPrototypeOf(prototype);
+     }
++    resolvedContracts.set(leafProto, contract || null);
+     return contract;
+   }
+-  function renderContract(node) {
++  function renderContract(node, hasFilters) {
+     var contract = findRenderContract(node);
+     if (!contract || node.render !== contract.render ||
+         (contract.callsLeaf && node._render !== contract.leaf) ||
+-        ((node.mask || activeFilters(node)) && node.renderAdvanced !== contract.advanced)) {
++        ((node.mask || hasFilters) && node.renderAdvanced !== contract.advanced)) {
+       if (!contract || !contract.accept || !contract.accept(node)) {
+         reject('render.render-method', node);
+       }
+@@ -216,7 +223,7 @@
+     metadata[metadataOffset + 4] = blendMode;
+     metadata[metadataOffset + 5] = 0;
+     metadata[metadataOffset + 6] = 0;
+-    values.fill(0, valueOffset, valueOffset + valueStride);
++    values.fill(0, valueOffset + 7, valueOffset + valueStride);
+     values[valueOffset] = transform.a;
+     values[valueOffset + 1] = transform.b;
+     values[valueOffset + 2] = transform.c;
+@@ -270,9 +277,11 @@
+   function activeFilters(node) {
+     var filters = node && node.filters;
+     if (!Array.isArray(filters)) return false;
+-    return filters.some(function(filter) {
+-      return filter && filter.enabled !== false;
+-    });
++    for (var i = 0, len = filters.length; i < len; i++) {
++      var filter = filters[i];
++      if (filter && filter.enabled !== false) return true;
++    }
++    return false;
+   }
+ 
+   var renderResolution = 1;
+@@ -302,9 +311,11 @@
+   function clipRecord(parent, clip) {
+     var index = addRecord(parent, 0, 0, 0xffffff, 0, identity, 1);
+     metadata[index * metadataStride + 5] |= nodeFlags.hasClipRectangle;
+-    values.set([clip.x, clip.y, clip.x + clip.width, clip.y + clip.height]
+-      .map(function(value) { return value * renderResolution; }),
+-    index * valueStride + 17);
++    var off = index * valueStride + 17;
++    values[off] = clip.x * renderResolution;
++    values[off + 1] = clip.y * renderResolution;
++    values[off + 2] = (clip.x + clip.width) * renderResolution;
++    values[off + 3] = (clip.y + clip.height) * renderResolution;
+     return index;
+   }
+ 
+@@ -327,7 +338,8 @@
+     }
+   }
+   function writePreparedNode(node, parent, clip, transform) {
+-    var contract = renderContract(node);
++    var hasActiveFilters = activeFilters(node);
++    var contract = renderContract(node, hasActiveFilters);
+     if (clip) parent = clipRecord(parent, clip);
+     if (node.mask) reject('render.mask', node);
+     var prepared = preparedSprites && preparedSprites.get(node);
+@@ -338,12 +350,15 @@
+         prepared.width, prepared.height], cached * valueStride + 7);
+       return;
+     }
+-    var encodedFilters = [];
++    var encodedFilters = null;
+     var supportedFilters = false;
+-    var filterTarget = activeFilters(node) && needsFilterTarget(node);
+-    if (activeFilters(node)) {
+-      node.filters.forEach(function(filter) {
+-        if (!filter || filter.enabled === false) return;
++    var filterTarget = hasActiveFilters && needsFilterTarget(node);
++    if (hasActiveFilters) {
++      encodedFilters = [];
++      var nodeFilters = node.filters;
++      for (var fi = 0, flen = nodeFilters.length; fi < flen; fi++) {
++        var filter = nodeFilters[fi];
++        if (!filter || filter.enabled === false) continue;
+         try {
+           var encoded = null;
+           for (var i = 0; i < filterEncoders.length && !encoded; i++) {
+@@ -356,20 +371,21 @@
+         } catch (error) {
+           if (!(error instanceof RenderingGap)) throw error;
+         }
+-      });
++      }
++      if (supportedFilters && node.filterArea) {
++        parent = clipRecord(parent, node.filterArea);
++      } else if (encodedFilters.length && filterTarget && typeof node.getBounds === 'function') {
++        parent = clipRecord(parent, node.getBounds(true));
++      }
++      for (var ei = encodedFilters.length - 1; ei >= 0; ei--) {
++        var ef = encodedFilters[ei];
++        var begin = addRecord(parent, 6, 0, 0xffffff, ef.kind, identity, 1);
++        var offset = begin * valueStride;
++        values.set(ef.parameters, offset + 7);
++        values[offset + 33] = 1;
++        values[offset + 34] = ef.blendMode;
++      }
+     }
+-    if (supportedFilters && node.filterArea) {
+-      parent = clipRecord(parent, node.filterArea);
+-    } else if (encodedFilters.length && filterTarget && typeof node.getBounds === 'function') {
+-      parent = clipRecord(parent, node.getBounds(true));
+-    }
+-    encodedFilters.reverse().forEach(function(filter) {
+-      var begin = addRecord(parent, 6, 0, 0xffffff, filter.kind, identity, 1);
+-      var offset = begin * valueStride;
+-      values.set(filter.parameters, offset + 7);
+-      values[offset + 33] = 1;
+-      values[offset + 34] = filter.blendMode;
+-    });
+ 
+     var type = node.pluginName && String(node.pluginName).toLowerCase();
+     var isSprite = node instanceof PIXI.Sprite;
+@@ -416,8 +432,10 @@
+       }
+       tileTransform.updateLocalTransform();
+       var tilingMatrix = tileTransform.localTransform;
+-      var finiteSampling = tilingMatrix && ['a', 'b', 'c', 'd', 'tx', 'ty']
+-        .every(function(key) { return Number.isFinite(tilingMatrix[key]); });
++      var finiteSampling = tilingMatrix &&
++        Number.isFinite(tilingMatrix.a) && Number.isFinite(tilingMatrix.b) &&
++        Number.isFinite(tilingMatrix.c) && Number.isFinite(tilingMatrix.d) &&
++        Number.isFinite(tilingMatrix.tx) && Number.isFinite(tilingMatrix.ty);
+       if (finiteSampling && (tilingMatrix.b !== 0 || tilingMatrix.c !== 0)) {
+         reject('render.tiling-transform', node, 'rotated or skewed sampling');
+       }
+@@ -561,18 +579,24 @@
+     }
+ 
+     if (contract.children) {
+-      contract.children(node, viewport).forEach(function(entry) {
++      var contractChildren = contract.children(node, viewport);
++      for (var cIdx = 0, cLen = contractChildren.length; cIdx < cLen; cIdx++) {
++        var entry = contractChildren[cIdx];
+         writeNode(entry.node, index, entry.clip);
+-      });
++      }
+     } else {
+-      var children = node.children || [];
+-      for (var childIndex = 0; childIndex < children.length; childIndex++) {
+-        writeNode(children[childIndex], index);
++      var children = node.children;
++      if (children) {
++        for (var childIndex = 0, chLen = children.length; childIndex < chLen; childIndex++) {
++          writeNode(children[childIndex], index);
++        }
++      }
++    }
++    if (encodedFilters && encodedFilters.length) {
++      for (var eEnd = 0; eEnd < encodedFilters.length; eEnd++) {
++        addRecord(parent, 7, 0, 0xffffff, 0, identity, 1);
+       }
+     }
+-    encodedFilters.forEach(function() {
+-      addRecord(parent, 7, 0, 0xffffff, 0, identity, 1);
+-    });
+   }
+ 
+   function encode(stage, backgroundColor, resolution, size, renderer, skipUpdateTransform, projection, prepared) {

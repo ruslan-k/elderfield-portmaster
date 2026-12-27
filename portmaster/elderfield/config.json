@@ -1,0 +1,19 @@
+{
+  "title": "Welcome to Elderfield",
+  "display": {
+    "width": 1248,
+    "height": 720
+  },
+  "assetPreparation": {
+    "enabled": false,
+    "maps": false
+  },
+  "imageWarmCacheBytes": 33554432,
+  "preparedFrameCacheBytes": 16777216,
+  "v8SemiSpaceMiB": 8,
+  "v8TurboInlining": true,
+  "steam": {
+    "provider": "portable",
+    "appId": 3195440
+  }
+}

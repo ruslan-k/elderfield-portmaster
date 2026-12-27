@@ -1,0 +1,43 @@
+{
+  "version": 4,
+  "name": "elderfield.zip",
+  "items": [
+    "Welcome to Elderfield.sh",
+    "elderfield"
+  ],
+  "items_opt": [],
+  "attr": {
+    "title": "Welcome to Elderfield",
+    "porter": [
+      "ruslan-k"
+    ],
+    "desc": "A dark, atmospheric RPG Maker MZ horror RPG running natively on ARM64 Linux via PMJS (Node.js V8 + native GLES3/Skia/Effekseer).",
+    "desc_md": null,
+    "inst": "Copy your Welcome to Elderfield (v1.0.5+) game files (audio, css, data, effects, fonts, icon, img, js, media, mods, Tables, index.html, package.json, *.csv) into ports/elderfield/gamedata/.",
+    "inst_md": null,
+    "genres": [
+      "rpg",
+      "adventure"
+    ],
+    "image": "screenshot.jpg",
+    "rtr": false,
+    "exp": false,
+    "runtime": [],
+    "store": [
+      {
+        "name": "Steam",
+        "gameurl": "https://store.steampowered.com/app/3195440/Welcome_to_Elderfield/",
+        "developerurl": null
+      }
+    ],
+    "availability": "paid",
+    "reqs": [
+      "power",
+      "hires"
+    ],
+    "arch": [
+      "aarch64"
+    ],
+    "min_glibc": "2.28"
+  }
+}
