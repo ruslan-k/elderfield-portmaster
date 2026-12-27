@@ -2,8 +2,9 @@
 
 Native 64-bit ARM (`aarch64`) Linux PortMaster port of **Welcome to Elderfield** (`v1.0.5+`, RPG Maker MZ + FOSSIL `v1.0.12` + 382 active plugins) powered by **[`bbbreaddd/pmjs`](https://github.com/bbbreaddd/pmjs)** (Node.js v26 / V8 JIT + native C++20 OpenGL ES 3 / Skia / Effekseer — **zero Chromium / NW.js and zero Box64**).
 
-Targeted and QA-verified on **both**:
-- **Anbernic RG Vita PRO** (physical RK3576 + Mali-G52, 1920×1080 60 Hz OLED, 4 GB RAM, ROCKNIX Wayland/Sway) — **35.9–60.0 FPS measured on real hardware**
+Targeted and QA-verified on **three handhelds**:
+- **Anbernic RG Vita PRO** (physical RK3576 + Mali-G52 MC3, 1920×1080 60 Hz OLED, 4 GB RAM, ROCKNIX Wayland/Sway) — **35.9–60.0 FPS measured on real hardware** *(recommended experience)*
+- **TrimUI Smart Pro S** (physical Allwinner A523 + Mali-G57 MC1, 1280×720 60 Hz KMSDRM, 1 GB RAM + 1.5 GB swap, spruceOS 4.7.0) — **verified on both physical hardware & 1:1 calibrated `tsps-spruce` VM** (`0` errors, `0` OOM, ALSA audio fix included; menus/battles `22.6–24.8 FPS`, heavy weather/light maps `5.5–11.8 FPS` on single-core `Mali-G57 MC1 @ 600 MHz` — disabling in-game Weather/Ambient VFX + spruceOS `Overclock` mode recommended)
 - **R36S** (RK3326 + Mali-G31, 640×480 4:3 letterboxed to 16:9, 1 GB RAM, Arch-R) — **258–302 MB RSS, 0 OOM** *(note: dense option tables are small on a 3.5" 480p screen, while dialogues and core menus remain sharp)*
 
 > **No game assets are included in this repository or its releases.**
@@ -35,8 +36,8 @@ All compatibility bridges and performance optimizations live in clean external p
   - **Fractional 60.0 Hz Logic-Tick Accumulator (`SceneManager.determineRepeatNumber`)** eliminating RMMZ's `Math.round(_smoothDeltaTime)` 2-tick hysteresis trap while preserving exact `60.0 TPS` simulation speed.
   - **Zero-Alloc `pmjs-pixi5/scene.js` Patch (`tools/patches/pmjs-scene-perf.patch`):** Prototype-cached `findRenderContract`, allocation-free `activeFilters`/`clipRecord`/`writePreparedNode`/`TilingSprite` encoding (total `pixiScr` cut **~12–16×**, from `53.8–74.7 ms → 2.0–4.6 ms`).
 - **Adaptive Launcher (`portmaster/Welcome to Elderfield.sh`):**
-  - Automatically selects `config-lowmem.json` (`memoryReducer: true`, `imagePalettization: true`, 8 MB warm cache) when `MemTotal < 1800 MB` (R36S) and `config.json` (32 MB warm cache) on 2–4 GB devices (RG Vita PRO).
-  - Auto-hides the Wayland/Sway idle mouse cursor (`swaymsg "seat * hide_cursor 1000"`), keeps all saves/caches/logs inside `$GAMEDIR/` (**0 `$HOME` leaks**), and cleans up child `session.cjs` cleanly on exit.
+  - Automatically selects `config-lowmem.json` (`memoryReducer: true`, `imagePalettization: true`, 8 MB warm cache) when `MemTotal < 1800 MB` (R36S, TrimUI Smart Pro S) and `config.json` (32 MB warm cache) on 2–4 GB devices (RG Vita PRO).
+  - Auto-hides the Wayland/Sway idle mouse cursor (`swaymsg "seat * hide_cursor 1000"`), auto-detects spruceOS PortMaster (`/mnt/SDCARD/Persistent/portmaster/PortMaster`), routes ALSA safely to `plughw:0,0` when spruceOS's `spruce_speaker` references an undefined `Playback` PCM (without interfering with Bluetooth/USB audio), keeps all saves/caches/logs inside `$GAMEDIR/` (**0 `$HOME` leaks**), and cleans up child `session.cjs` cleanly on exit.
 
 ---
 
@@ -56,16 +57,32 @@ Measured directly on real physical hardware across 7 representative scenes (6 s 
 | **`Map238 "Deep Catacombs"`** (`150×150`, 72,980 A1 tiles) | **`46.3 FPS`** (`33.4`) | `60.0` | `6.97 + 2.33 ms` | `1520 MB` | `55.5°C` / `58.2°C` |
 | **`Scene_Battle`** (2 enemies: `Client + Rat v2`) | **`60.0 FPS`** (`51.7`) | `60.0` | `4.49 + 4.41 ms` | `1506 MB` | `53.6°C` / `54.5°C` |
 
+### Physical TrimUI Smart Pro S (`Allwinner A523` + `Mali-G57 MC1`, 1280×720 KMSDRM, spruceOS `4.7.0`)
+
+Measured directly on real physical hardware (`4× Cortex-A55 @ 1992 MHz`, `Mali-G57 MC1 @ 600 MHz`, `962 MB` RAM + `481 MB` ZRAM + `1 GB` swapfile, `config-lowmem.json`, ALSA `RUNNING` via `AUDIODEV=plughw:0,0`, **0 errors**, **0 OOM**, all 6 captured 720p `kmsgrab` screenshots verified artifact-free):
+
+| Scene / Heavy Location | Real TrimUI Smart Pro S FPS (`5% low`) | Logic TPS | JS `update + render` | RAM Used (`963 MB`) / Swap | Peak Temp (`cpub` / `gpu`) |
+| --- | ---: | ---: | --- | --- | --- |
+| **`Scene_Title`** (animated WebP flipbook) | **`22.6 FPS`** (`9.2`) | `44.8` | `1.82 + 1.92 ms` | `651 MB` / `30 MB` | `65.7°C` / `58.2°C` |
+| **`Map183 "The Old Woods"`** (rain + dynamic lights) | **`10.1 FPS`** (`6.4`) | `20.3` | `10.17 + 4.05 ms` | `660 MB` / `30 MB` | `59.8°C` / `58.8°C` |
+| **`Scene_Equip`** (with pulsing `"New!"` badge fix) | **`23.2 FPS`** (`22.4`) | `46.4` | `2.09 + 7.90 ms` | `740 MB` / `30 MB` | `61.2°C` / `58.3°C` |
+| **`Map001 "Town 1"`** (395 events, 4 layers) | **`11.8 FPS`** (`10.2`) | `23.4` | `11.04 + 5.57 ms` | `800 MB` / `60 MB` | `62.4°C` / `58.7°C` |
+| **`Map166 "Catacombs MINES"`** (534 events, 98 lights) | **`5.5 FPS`** (`1.8`) | `11.2` | `30.27 + 8.22 ms` | `835 MB` / `108 MB` | `61.8°C` / `59.1°C` |
+| **`Map238 "Deep Catacombs"`** (`150×150`, 72,980 A1 tiles) | **`6.5 FPS`** *(14.6 settled w/o lowmem)* | `12.6` | `32.36 + 6.36 ms` | `855 MB` / `140 MB` | `61.9°C` / `59.6°C` |
+| **`Scene_Battle`** (2 enemies: `Client + Rat v2`) | **`24.8 FPS`** (`17.7`) | `51.3` | `6.56 + 6.52 ms` | `849 MB` / `144 MB` | `63.8°C` / `59.4°C` |
+
+> **Tip for TrimUI Smart Pro S:** The single-core `Mali-G57 MC1 @ 600 MHz` has ~4.75× less fillrate than RG Vita PRO's `Mali-G52 MC3 @ 950 MHz`. For smoother exploration on heavy outdoor/catacomb maps, disable **Weather / Ambient VFX** in the in-game Graphics options and set spruceOS's PORTS CPU Mode to **Overclock** (`2160 MHz`).
+
 ### Cross-Device QA Summary (`portmaster-bench` + Real Hardware)
 
-| Metric | Anbernic RG Vita PRO (`rgvitapro-rocknix`) | R36S (`r36s-archr`, 1 GB RAM) |
-| --- | --- | --- |
-| Display / Resolution | `1920×1080` (`1248×720` scaled, `viewport_warning: null`) | `640×480` (`[0,55,640,424]` 16:9 letterbox, `viewport_warning: null`) |
-| Active Plugins | **382 / 382** loaded cleanly, **0 errors** | **382 / 382** loaded cleanly, **0 errors** |
-| Shader Validation (`malioc`) | `Mali-G52`: **68/68 OK, 0 errors**, 0 heavy/spilling, `1080p_risk: false` | `Mali-G31`: **68/68 OK, 0 errors**, 0 heavy/spilling |
-| Memory Footprint | `1.07–1.52 GB` system total (`2.4+ GB` free, **0 OOM**) | **`258–302 MB` RSS** (`155–216 MB` free, **0 OOM** even on `150×150` Catacombs) |
-| Audio (ALSA / WAV PCM) | `44.1/48 kHz`, `-25.5` to `-31.0 dBFS`, **0 dropouts** | `48 kHz`, `-25.5` to `-35.8 dBFS`, **0 dropouts** |
-| Saves & Exit | `saves/{config,global,file0}.rmmzsave` in `$GAMEDIR`, **0 `$HOME` leaks**, `Select+Start` clean exit | Same (`0 $HOME leaks`, relaunch + `CONTINUE` verified) |
+| Metric | Anbernic RG Vita PRO (`rgvitapro-rocknix`) | TrimUI Smart Pro S (`tsps-spruce`) | R36S (`r36s-archr`, 1 GB RAM) |
+| --- | --- | --- | --- |
+| Display / Resolution | `1920×1080` (`1248×720` scaled, Wayland) | `1280×720` (`1248×720` centered, direct KMSDRM) | `640×480` (`[0,55,640,424]` 16:9 letterbox) |
+| Active Plugins | **382 / 382** loaded cleanly, **0 errors** | **382 / 382** loaded cleanly, **0 errors** | **382 / 382** loaded cleanly, **0 errors** |
+| Shader Validation (`malioc`) | `Mali-G52`: **68/68 OK, 0 errors** | `Mali-G57`: **68/68 OK, 0 errors** | `Mali-G31`: **68/68 OK, 0 errors** |
+| Memory Footprint | `1.07–1.52 GB` system (`2.4+ GB` free, **0 OOM**) | `651–855 MB` system / `30–144 MB` swap (**0 OOM**) | `258–302 MB` RSS (`155–216 MB` free, **0 OOM**) |
+| Audio (ALSA / WAV PCM) | `44.1/48 kHz`, `-25.5` to `-31.0 dBFS`, **0 dropouts** | ALSA `RUNNING` (`plughw:0,0`), `-31.7 dBFS` VM, `underrun: false` | `48 kHz`, `-25.5` to `-35.8 dBFS`, **0 dropouts** |
+| Saves & Exit | `$GAMEDIR/saves/`, **0 `$HOME` leaks**, `Select+Start` OK | `$GAMEDIR/saves/`, **0 `$HOME` leaks**, `Select+Start` OK | `$GAMEDIR/saves/`, **0 `$HOME` leaks**, relaunch OK |
 
 ---
 
@@ -73,8 +90,8 @@ Measured directly on real physical hardware across 7 representative scenes (6 s 
 
 ### Option A — Quick Install (Prebuilt Open-Source Runtime Release, No Build Needed)
 
-1. Download **`Welcome-to-Elderfield-PortMaster-v1.0.0.zip`** (~48 MB, open-source runtime & patches only — **no game assets**) from the [GitHub Releases](https://github.com/ruslan-k/elderfield-portmaster/releases) page.
-2. Extract it into your handheld's `ports/` folder (e.g. `/storage/roms/ports/` on ROCKNIX or `/roms/ports/` on Arch-R) so you have:
+1. Download the latest **`Welcome-to-Elderfield-PortMaster-*.zip`** (~48 MB, open-source runtime & patches only — **no game assets**) from the [GitHub Releases](https://github.com/ruslan-k/elderfield-portmaster/releases) page.
+2. Extract it into your handheld's `ports/` folder (e.g. `/storage/roms/ports/` on ROCKNIX, `/mnt/SDCARD/Roms/ports/` on spruceOS, or `/roms/ports/` on Arch-R) so you have:
    - `ports/Welcome to Elderfield.sh`
    - `ports/elderfield/`
 3. Copy your legitimately purchased **Welcome to Elderfield (`v1.0.5+`)** game folders and files into `ports/elderfield/gamedata/`:
